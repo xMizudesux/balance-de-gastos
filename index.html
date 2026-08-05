@@ -1,0 +1,2073 @@
+// ==========================================================================
+// CONFIGURACIÓN DE CATEGORÍAS (PRESETS POR DEFECTO)
+// ==========================================================================
+const DEFAULT_CATEGORIES = {
+    income: {
+        salary: { name: 'Sueldo', icon: 'fa-briefcase', color: '#10b981' },
+        investments: { name: 'Inversiones', icon: 'fa-chart-line', color: '#3b82f6' },
+        freelance: { name: 'Freelance / Negocio', icon: 'fa-laptop-code', color: '#8b5cf6' },
+        gifts: { name: 'Regalos / Otros', icon: 'fa-gift', color: '#ec4899' }
+    },
+    expense: {
+        food: { name: 'Comida / Supermercado', icon: 'fa-utensils', color: '#f43f5e' },
+        transport: { name: 'Transporte / Auto', icon: 'fa-car', color: '#06b6d4' },
+        rent: { name: 'Alquiler / Vivienda', icon: 'fa-house', color: '#f59e0b' },
+        utilities: { name: 'Servicios (Luz, Internet...)', icon: 'fa-bolt', color: '#eab308' },
+        health: { name: 'Salud / Farmacia', icon: 'fa-prescription-bottle-medical', color: '#10b981' },
+        entertainment: { name: 'Ocio / Diversión', icon: 'fa-gamepad', color: '#a855f7' },
+        education: { name: 'Educación / Libros', icon: 'fa-book-open', color: '#6366f1' },
+        shopping: { name: 'Compras / Ropa', icon: 'fa-bag-shopping', color: '#ec4899' },
+        others: { name: 'Otros Gastos', icon: 'fa-ellipsis', color: '#6b7280' }
+    }
+};
+
+// Variable global mutable cargada del localStorage
+let CATEGORIES = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+
+// ==========================================================================
+// DATOS SEMILLA (Para inicio rápido)
+// ==========================================================================
+const SEED_TRANSACTIONS = [
+    { id: '1', concept: 'Sueldo Mensual', type: 'income', amount: 2600.00, category: 'salary', date: '2026-05-02', notes: 'Transferencia nómina' },
+    { id: '2', concept: 'Alquiler Departamento', type: 'expense', amount: 850.00, category: 'rent', date: '2026-05-05', notes: 'Pago de alquiler mensual' },
+    { id: '3', concept: 'Supermercado Mensual', type: 'expense', amount: 320.50, category: 'food', date: '2026-05-10', notes: 'Compras para la casa' },
+    { id: '4', concept: 'Trabajo Freelance', type: 'income', amount: 450.00, category: 'freelance', date: '2026-05-15', notes: 'Rediseño web cliente' },
+    { id: '5', concept: 'Electricidad y Gas', type: 'expense', amount: 120.00, category: 'utilities', date: '2026-05-18', notes: 'Servicios del hogar' },
+    { id: '6', concept: 'Cena Cumpleaños', type: 'expense', amount: 65.00, category: 'entertainment', date: '2026-05-20', notes: 'Cena con amigos' },
+    { id: '7', concept: 'Curso de Finanzas Online', type: 'expense', amount: 49.99, category: 'education', date: '2026-05-22', notes: 'Inversión personal' },
+    { id: '8', concept: 'Combustible Semanal', type: 'expense', amount: 50.00, category: 'transport', date: '2026-05-25', notes: 'Llenado de tanque' },
+    { id: '9', concept: 'Ropa de Invierno', type: 'expense', amount: 110.00, category: 'shopping', date: '2026-05-28', notes: 'Abrigo nuevo' }
+];
+
+const SEED_BUDGETS = {
+    food: 450.00,
+    transport: 150.00,
+    rent: 900.00,
+    utilities: 200.00,
+    health: 120.00,
+    entertainment: 250.00,
+    education: 100.00,
+    shopping: 300.00,
+    others: 150.00
+};
+
+const SEED_NOTES = [
+    {
+        id: 'note-1',
+        title: 'Metas Financieras 2026',
+        content: 'Mis metas financieras para este año son:\n- Ahorrar al menos un 25% de mis ingresos totales cada mes.\n- Mantener mi presupuesto de compras de ropa por debajo de $200 al mes.\n- Aumentar mi fondo de emergencia para cubrir 6 meses de gastos indispensables.\n- Comenzar a invertir el 10% de mis ingresos en fondos indexados.',
+        date: '2026-05-01T10:00:00.000Z'
+    },
+    {
+        id: 'note-2',
+        title: 'Guía de Categorías',
+        content: 'Reglas para catalogar transacciones:\n1. Alquiler: Solo el costo fijo del departamento. Las expensas van en servicios.\n2. Alimentación: Incluye compras de súper y también delivery / restaurantes rápidos.\n3. Servicios: WiFi, luz, gas, agua, suscripciones (Netflix, Spotify).\n4. Ocio: Salidas con amigos, cine, conciertos, videojuegos.',
+        date: '2026-05-02T14:30:00.000Z'
+    }
+];
+
+const SEED_FIXED_EXPENSES = [
+    { id: 'fx-1', concept: 'Suscripción Netflix', amount: 15.00, category: 'entertainment', dueDay: 10, isInstallment: false, totalInstallments: 0, paidInstallments: 0 },
+    { id: 'fx-2', concept: 'Gimnasio Mensual', amount: 45.00, category: 'health', dueDay: 5, isInstallment: false, totalInstallments: 0, paidInstallments: 0 },
+    { id: 'fx-3', concept: 'Internet Hogar Fibra', amount: 35.00, category: 'utilities', dueDay: 15, isInstallment: false, totalInstallments: 0, paidInstallments: 0 }
+];
+
+// ==========================================================================
+// ESTADO DE LA APLICACIÓN
+// ==========================================================================
+let state = {
+    transactions: [],
+    budgets: {},
+    notes: [],
+    fixedExpenses: [],
+    activeNoteId: null,
+    theme: 'dark'
+};
+
+// Referencias de Gráficos (para poder destruirlos/actualizarlos)
+let trendChartInstance = null;
+let distChartInstance = null;
+
+// ==========================================================================
+// INICIALIZACIÓN
+// ==========================================================================
+document.addEventListener('DOMContentLoaded', () => {
+    loadState();
+    initTheme();
+    initNavigation();
+    initForms();
+    initCategoryManager();
+    initFixedExpenses();
+    initCalculator();
+    initFilters();
+    initNotesManager();
+    initQuickNotes();
+    initBackupRestore();
+    
+    // Renderizado Inicial
+    renderAll();
+});
+
+// Cargar estado de LocalStorage o usar semillas
+function loadState() {
+    try {
+        const storedTransactions = localStorage.getItem('bg_transactions');
+        const storedBudgets = localStorage.getItem('bg_budgets');
+        const storedNotes = localStorage.getItem('bg_notes');
+        const storedTheme = localStorage.getItem('bg_theme');
+        const storedCategories = localStorage.getItem('bg_categories');
+        const storedFixedExpenses = localStorage.getItem('bg_fixed_expenses');
+
+        state.transactions = storedTransactions ? JSON.parse(storedTransactions) : [...SEED_TRANSACTIONS];
+        state.budgets = storedBudgets ? JSON.parse(storedBudgets) : { ...SEED_BUDGETS };
+        state.notes = storedNotes ? JSON.parse(storedNotes) : [...SEED_NOTES];
+        state.fixedExpenses = storedFixedExpenses ? JSON.parse(storedFixedExpenses) : [...SEED_FIXED_EXPENSES];
+        state.theme = storedTheme || 'dark';
+
+        if (storedCategories) {
+            CATEGORIES = JSON.parse(storedCategories);
+        } else {
+            CATEGORIES = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+        }
+
+        if (state.notes.length > 0) {
+            state.activeNoteId = state.notes[0].id;
+        }
+    } catch (e) {
+        console.error("Error cargando el estado desde LocalStorage:", e);
+        showToast("Error al cargar los datos persistidos. Se usan datos por defecto.", "error");
+        state.transactions = [...SEED_TRANSACTIONS];
+        state.budgets = { ...SEED_BUDGETS };
+        state.notes = [...SEED_NOTES];
+        state.fixedExpenses = [...SEED_FIXED_EXPENSES];
+        state.theme = 'dark';
+        CATEGORIES = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+    }
+}
+
+// Persistencia en LocalStorage
+function saveState() {
+    try {
+        localStorage.setItem('bg_transactions', JSON.stringify(state.transactions));
+        localStorage.setItem('bg_budgets', JSON.stringify(state.budgets));
+        localStorage.setItem('bg_notes', JSON.stringify(state.notes));
+        localStorage.setItem('bg_fixed_expenses', JSON.stringify(state.fixedExpenses));
+        localStorage.setItem('bg_theme', state.theme);
+    } catch (e) {
+        console.error("Error guardando el estado en LocalStorage:", e);
+        showToast("No se pudo guardar la información localmente.", "error");
+    }
+}
+
+function saveCategories() {
+    try {
+        localStorage.setItem('bg_categories', JSON.stringify(CATEGORIES));
+    } catch (e) {
+        console.error("Error al guardar categorías en LocalStorage:", e);
+    }
+}
+
+// ==========================================================================
+// TEMA (OSCURO / CLARO)
+// ==========================================================================
+function initTheme() {
+    const themeBtn = document.getElementById('theme-toggle');
+    
+    // Aplicar tema cargado
+    if (state.theme === 'light') {
+        document.body.classList.add('light-theme');
+        themeBtn.innerHTML = '<i class="fa-solid fa-sun"></i>';
+    } else {
+        document.body.classList.remove('light-theme');
+        themeBtn.innerHTML = '<i class="fa-solid fa-moon"></i>';
+    }
+
+    themeBtn.addEventListener('click', () => {
+        if (document.body.classList.contains('light-theme')) {
+            document.body.classList.remove('light-theme');
+            themeBtn.innerHTML = '<i class="fa-solid fa-moon"></i>';
+            state.theme = 'dark';
+            showToast("Modo oscuro activado", "success");
+        } else {
+            document.body.classList.add('light-theme');
+            themeBtn.innerHTML = '<i class="fa-solid fa-sun"></i>';
+            state.theme = 'light';
+            showToast("Modo claro activado", "success");
+        }
+        saveState();
+        // Redibujar gráficos para ajustar colores del tema
+        renderCharts();
+    });
+}
+
+// ==========================================================================
+// NAVEGACIÓN
+// ==========================================================================
+function initNavigation() {
+    const tabs = document.querySelectorAll('.nav-tab');
+    const contents = document.querySelectorAll('.tab-content');
+
+    tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            const target = tab.getAttribute('data-tab');
+            
+            tabs.forEach(t => t.classList.remove('active'));
+            contents.forEach(c => c.classList.remove('active'));
+
+            tab.classList.add('active');
+            document.getElementById(target).classList.add('active');
+
+            // Renderizado específico según la pestaña activa
+            if (target === 'dashboard-tab') {
+                renderDashboard();
+            } else if (target === 'transactions-tab') {
+                renderTransactionsTab();
+            } else if (target === 'fixed-expenses-tab') {
+                renderFixedExpensesTab();
+            } else if (target === 'budgets-tab') {
+                renderBudgetsTab();
+            } else if (target === 'notes-tab') {
+                renderNotesTab();
+            }
+        });
+    });
+}
+
+// ==========================================================================
+// GESTIÓN DE NOTIFICACIONES TOAST
+// ==========================================================================
+function showToast(message, type = 'info') {
+    const toast = document.getElementById('toast-notification');
+    const toastMsg = document.getElementById('toast-message');
+    const toastIcon = document.getElementById('toast-icon');
+
+    toastMsg.textContent = message;
+    
+    // Resetear clases
+    toast.className = 'toast-notification';
+    toastIcon.className = 'fa-solid';
+
+    if (type === 'success') {
+        toast.classList.add('success');
+        toastIcon.classList.add('fa-circle-check');
+    } else if (type === 'error') {
+        toast.classList.add('error');
+        toastIcon.classList.add('fa-triangle-exclamation');
+    } else if (type === 'warning') {
+        toast.classList.add('warning');
+        toastIcon.classList.add('fa-triangle-exclamation');
+    } else {
+        toastIcon.classList.add('fa-circle-info');
+    }
+
+    toast.classList.add('show');
+
+    // Desvanecer después de 3.5 segundos
+    setTimeout(() => {
+        toast.classList.remove('show');
+    }, 3500);
+}
+
+// ==========================================================================
+// FORMULARIOS DE TRANSACCIÓN Y PRESUPUESTO
+// ==========================================================================
+function updateCategoryOptions(type) {
+    const categorySelect = document.getElementById('tx-category');
+    if (!categorySelect) return;
+    categorySelect.innerHTML = '';
+    const list = CATEGORIES[type];
+    for (const key in list) {
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = list[key].name;
+        categorySelect.appendChild(opt);
+    }
+}
+
+function initForms() {
+    const form = document.getElementById('transaction-form');
+    const typeIncomeBtn = document.getElementById('type-income-btn');
+    const typeExpenseBtn = document.getElementById('type-expense-btn');
+    const dateInput = document.getElementById('tx-date');
+    let selectedType = 'income';
+
+    // Poner fecha de hoy por defecto
+    const today = new Date().toISOString().split('T')[0];
+    dateInput.value = today;
+
+    updateCategoryOptions(selectedType);
+
+    typeIncomeBtn.addEventListener('click', () => {
+        selectedType = 'income';
+        typeIncomeBtn.classList.add('active');
+        typeExpenseBtn.classList.remove('active');
+        updateCategoryOptions(selectedType);
+    });
+
+    typeExpenseBtn.addEventListener('click', () => {
+        selectedType = 'expense';
+        typeExpenseBtn.classList.add('active');
+        typeIncomeBtn.classList.remove('active');
+        updateCategoryOptions(selectedType);
+    });
+
+    // Envío de Formulario Transacción
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+
+        const concept = document.getElementById('tx-concept').value.trim();
+        const amount = parseFloat(document.getElementById('tx-amount').value);
+        const date = dateInput.value;
+        const category = document.getElementById('tx-category').value;
+        const notes = document.getElementById('tx-notes').value.trim();
+
+        // Validaciones
+        if (!concept) {
+            showToast("El concepto no puede estar vacío.", "error");
+            return;
+        }
+        if (isNaN(amount) || amount <= 0) {
+            showToast("El monto debe ser un número positivo.", "error");
+            return;
+        }
+        if (!date) {
+            showToast("La fecha es requerida.", "error");
+            return;
+        }
+        if (!category) {
+            showToast("Debes seleccionar una categoría.", "error");
+            return;
+        }
+
+        // CONTROL DE PRESUPUESTOS (Alerta si supera el límite al registrar)
+        if (selectedType === 'expense') {
+            const limit = state.budgets[category] || 0;
+            if (limit > 0) {
+                // Calcular total consumido este mes
+                const currentMonth = date.substring(0, 7); // YYYY-MM
+                const currentSpent = state.transactions
+                    .filter(t => t.type === 'expense' && t.category === category && t.date.startsWith(currentMonth))
+                    .reduce((sum, t) => sum + t.amount, 0);
+
+                if (currentSpent + amount > limit) {
+                    showToast(`¡Alerta! Este gasto de $${amount} supera el presupuesto de ${CATEGORIES.expense[category] ? CATEGORIES.expense[category].name : category} ($${limit}).`, "warning");
+                }
+            }
+        }
+
+        // Crear nueva transacción
+        const newTx = {
+            id: 'tx-' + Date.now(),
+            concept,
+            type: selectedType,
+            amount,
+            category,
+            date,
+            notes
+        };
+
+        state.transactions.unshift(newTx);
+        saveState();
+        
+        // Resetear Formulario
+        form.reset();
+        dateInput.value = today;
+        // Mantener tipo seleccionado
+        if (selectedType === 'income') {
+            typeIncomeBtn.classList.add('active');
+            typeExpenseBtn.classList.remove('active');
+        } else {
+            typeExpenseBtn.classList.add('active');
+            typeIncomeBtn.classList.remove('active');
+        }
+        updateCategoryOptions(selectedType);
+
+        showToast("Transacción registrada con éxito.", "success");
+        renderAll();
+    });
+
+    // Formulario de Ajustes de Presupuestos
+    const budgetsForm = document.getElementById('budgets-form');
+    budgetsForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        
+        const inputs = document.querySelectorAll('.budget-input');
+        inputs.forEach(input => {
+            const cat = input.getAttribute('data-category');
+            const val = parseFloat(input.value);
+            state.budgets[cat] = isNaN(val) ? 0 : val;
+        });
+
+        saveState();
+        showToast("Límites de presupuesto guardados.", "success");
+        renderAll();
+    });
+}
+
+// Genera dinámicamente el formulario para establecer presupuestos por categoría
+function renderBudgetsFormList() {
+    const container = document.getElementById('budget-inputs-container');
+    if (!container) return;
+    container.innerHTML = '';
+
+    const list = CATEGORIES.expense;
+    for (const key in list) {
+        const item = list[key];
+        const currentLimit = state.budgets[key] || 0;
+
+        const row = document.createElement('div');
+        row.className = 'form-group';
+        row.style.marginBottom = '0.75rem';
+
+        row.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap: 0.5rem;">
+                <label for="budget-${key}" style="display:flex; align-items:center; gap:0.5rem; font-size: 0.85rem; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                    <i class="fa-solid ${item.icon}" style="color:${item.color};"></i>
+                    ${item.name}
+                </label>
+                <div style="position:relative; width: 120px;">
+                    <input type="number" id="budget-${key}" data-category="${key}" class="input-field budget-input" style="padding: 0.4rem 0.5rem 0.4rem 1.4rem; font-size:0.85rem;" placeholder="0" min="0" step="1" value="${currentLimit}">
+                    <span style="position:absolute; left:0.5rem; top:50%; transform:translateY(-50%); font-size:0.8rem; color:var(--text-muted);">$</span>
+                </div>
+            </div>
+        `;
+        container.appendChild(row);
+    }
+}
+
+// ==========================================================================
+// GESTOR DE AGREGAR/ELIMINAR CATEGORÍAS PERSONALIZADAS
+// ==========================================================================
+function initCategoryManager() {
+    const categoryForm = document.getElementById('new-category-form');
+    if (!categoryForm) return;
+
+    categoryForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+
+        const type = document.getElementById('cat-type').value;
+        const name = document.getElementById('cat-name').value.trim();
+        const icon = document.getElementById('cat-icon').value;
+        const color = document.getElementById('cat-color').value;
+
+        if (!name) {
+            showToast("El nombre de la categoría es obligatorio.", "error");
+            return;
+        }
+
+        // Crear una clave única (Key) para la categoría basada en nombre y timestamp
+        const cleanName = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const key = 'custom_' + cleanName + '_' + Date.now();
+
+        // Agregar la categoría
+        CATEGORIES[type][key] = {
+            name,
+            icon,
+            color
+        };
+
+        // Si es un egreso, inicializamos su presupuesto en 0
+        if (type === 'expense') {
+            state.budgets[key] = 0;
+        }
+
+        saveCategories();
+        saveState();
+        categoryForm.reset();
+        
+        showToast(`Categoría "${name}" agregada con éxito.`, "success");
+        
+        // Volver a renderizar todas las listas asociadas
+        renderAll();
+        
+        // Actualizar los dropdowns de transacciones
+        const activeTypeBtn = document.querySelector('.type-btn.active');
+        if (activeTypeBtn) {
+            updateCategoryOptions(activeTypeBtn.getAttribute('data-type'));
+        }
+        updateFilterCategories();
+    });
+}
+
+function renderDeleteCategoriesList() {
+    const container = document.getElementById('delete-categories-list');
+    if (!container) return;
+    container.innerHTML = '';
+
+    let hasCustom = false;
+    let itemsHTML = '';
+
+    const types = ['income', 'expense'];
+    types.forEach(type => {
+        const list = CATEGORIES[type];
+        for (const key in list) {
+            // Evitar que eliminen categorías críticas que sirven de fallback
+            if (key === 'others' || key === 'gifts') continue;
+
+            hasCustom = true;
+            const item = list[key];
+            
+            itemsHTML += `
+                <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.02); padding:0.4rem 0.6rem; border-radius:6px; border:1px solid var(--panel-border);">
+                    <span style="font-size:0.8rem; display:flex; align-items:center; gap:0.5rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                        <i class="fa-solid ${item.icon}" style="color:${item.color}; width:16px; text-align:center;"></i>
+                        ${item.name} <span style="font-size:0.7rem; color:var(--text-muted);">(${type === 'income' ? 'Ingreso' : 'Egreso'})</span>
+                    </span>
+                    <button class="btn-icon delete-cat-btn" data-key="${key}" data-type="${type}" data-name="${item.name}" title="Eliminar Categoría" style="width:24px; height:24px; color:var(--text-muted);">
+                        <i class="fa-solid fa-trash-can" style="font-size:0.8rem;"></i>
+                    </button>
+                </div>
+            `;
+        }
+    });
+
+    if (!hasCustom) {
+        container.innerHTML = `<div style="text-align:center; font-size:0.75rem; color:var(--text-muted); padding:1rem;">No hay categorías para eliminar.</div>`;
+        return;
+    }
+
+    container.innerHTML = itemsHTML;
+
+    // Vincular eventos de eliminación
+    container.querySelectorAll('.delete-cat-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const key = e.currentTarget.getAttribute('data-key');
+            const type = e.currentTarget.getAttribute('data-type');
+            const name = e.currentTarget.getAttribute('data-name');
+            deleteCategory(key, type, name);
+        });
+    });
+}
+
+function deleteCategory(key, type, name) {
+    // Contar cuántas transacciones usan esta categoría actualmente
+    const usedCount = state.transactions.filter(t => t.type === type && t.category === key).length;
+
+    let confirmMsg = `¿Estás seguro de que deseas eliminar la categoría "${name}"?`;
+    if (usedCount > 0) {
+        confirmMsg += `\n\nATENCIÓN: Hay ${usedCount} transacciones registradas bajo esta categoría. Serán reasignadas automáticamente a la categoría general ("${type === 'expense' ? 'Otros Gastos' : 'Regalos / Otros'}").`;
+    }
+
+    if (confirm(confirmMsg)) {
+        // Reasignar transacciones en el estado de la app
+        state.transactions = state.transactions.map(t => {
+            if (t.type === type && t.category === key) {
+                return { ...t, category: type === 'expense' ? 'others' : 'gifts' };
+            }
+            return t;
+        });
+
+        // Eliminar del mapa de categorías
+        delete CATEGORIES[type][key];
+
+        // Eliminar del listado de presupuestos establecidos
+        if (state.budgets[key] !== undefined) {
+            delete state.budgets[key];
+        }
+
+        saveCategories();
+        saveState();
+        showToast(`Categoría "${name}" eliminada.`, "success");
+        
+        renderAll();
+
+        // Actualizar selectores en formulario de transacciones
+        const activeTypeBtn = document.querySelector('.type-btn.active');
+        if (activeTypeBtn) {
+            updateCategoryOptions(activeTypeBtn.getAttribute('data-type'));
+        }
+        updateFilterCategories();
+    }
+}
+
+// ==========================================================================
+// GESTOR DE GASTOS FIJOS MENSUALES Y CUOTAS (Recurring & Installments)
+// ==========================================================================
+function initFixedExpenses() {
+    const form = document.getElementById('fixed-expense-form');
+    if (!form) return;
+
+    const isInstallmentCheck = document.getElementById('fx-is-installment');
+    const installmentFields = document.getElementById('fx-installment-fields');
+    if (isInstallmentCheck && installmentFields) {
+        isInstallmentCheck.addEventListener('change', () => {
+            if (isInstallmentCheck.checked) {
+                installmentFields.style.display = 'grid';
+            } else {
+                installmentFields.style.display = 'none';
+            }
+        });
+    }
+
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+
+        const concept = document.getElementById('fx-concept').value.trim();
+        const amount = parseFloat(document.getElementById('fx-amount').value);
+        const dueDay = parseInt(document.getElementById('fx-due-day').value);
+        const category = document.getElementById('fx-category').value;
+        const isInstallment = isInstallmentCheck ? isInstallmentCheck.checked : false;
+
+        let totalInstallments = 0;
+        let paidInstallments = 0;
+
+        if (!concept) {
+            showToast("El concepto es obligatorio.", "error");
+            return;
+        }
+        if (isNaN(amount) || amount <= 0) {
+            showToast("El monto debe ser un número positivo.", "error");
+            return;
+        }
+        if (isNaN(dueDay) || dueDay < 1 || dueDay > 31) {
+            showToast("El día de pago debe estar entre 1 y 31.", "error");
+            return;
+        }
+        if (!category) {
+            showToast("Debes seleccionar una categoría.", "error");
+            return;
+        }
+
+        if (isInstallment) {
+            totalInstallments = parseInt(document.getElementById('fx-total-installments').value);
+            paidInstallments = parseInt(document.getElementById('fx-paid-installments').value);
+
+            if (isNaN(totalInstallments) || totalInstallments < 1) {
+                showToast("El número total de cuotas debe ser al menos 1.", "error");
+                return;
+            }
+            if (isNaN(paidInstallments) || paidInstallments < 0 || paidInstallments > totalInstallments) {
+                showToast("Las cuotas pagadas deben estar entre 0 y el total.", "error");
+                return;
+            }
+        }
+
+        const newFx = {
+            id: 'fx-' + Date.now(),
+            concept,
+            amount,
+            dueDay,
+            category,
+            isInstallment,
+            totalInstallments,
+            paidInstallments
+        };
+
+        state.fixedExpenses.push(newFx);
+        saveState();
+        form.reset();
+
+        if (isInstallmentCheck) isInstallmentCheck.checked = false;
+        if (installmentFields) installmentFields.style.display = 'none';
+
+        showToast(`Gasto fijo "${concept}" guardado con éxito.`, "success");
+        renderFixedExpensesList();
+    });
+}
+
+function renderFixedExpensesList() {
+    const container = document.getElementById('fixed-expenses-list-container');
+    if (!container) return;
+
+    const formatter = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
+
+    // Ordenar por día de vencimiento
+    state.fixedExpenses.sort((a, b) => a.dueDay - b.dueDay);
+
+    const totalFx = state.fixedExpenses.reduce((sum, fx) => sum + fx.amount, 0);
+    
+    // Actualizar total en el DOM
+    const totalVal = document.getElementById('fx-total-val');
+    if (totalVal) totalVal.textContent = formatter.format(totalFx);
+
+    // Calcular proporción de ingresos consumidos
+    const totalIncome = state.transactions
+        .filter(t => t.type === 'income')
+        .reduce((sum, t) => sum + t.amount, 0);
+
+    const ratioDesc = document.getElementById('fx-projection-desc');
+    if (ratioDesc) {
+        if (totalIncome > 0) {
+            const pct = ((totalFx / totalIncome) * 100).toFixed(1);
+            ratioDesc.innerHTML = `Tus gastos fijos mensuales consumen el <strong>${pct}%</strong> de tus ingresos históricos acumulados (${formatter.format(totalIncome)}).`;
+        } else {
+            ratioDesc.textContent = "Registra ingresos en la app para calcular el porcentaje de impacto de tus gastos fijos.";
+        }
+    }
+
+    if (state.fixedExpenses.length === 0) {
+        container.innerHTML = `
+            <div class="empty-state">
+                <i class="fa-solid fa-calendar-days"></i>
+                <p>No tienes gastos fijos registrados. Agrega uno en el panel izquierdo.</p>
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = '';
+    state.fixedExpenses.forEach(fx => {
+        const item = document.createElement('div');
+        item.className = 'transaction-item';
+
+        const categoryMeta = CATEGORIES.expense[fx.category] || { name: fx.category, icon: 'fa-question', color: '#6b7280' };
+
+        // Definir texto de vencimiento y cuotas
+        let metaText = `<i class="fa-regular fa-clock"></i> Vence el día ${fx.dueDay} de cada mes`;
+        if (fx.isInstallment) {
+            const remaining = fx.totalInstallments - fx.paidInstallments;
+            metaText = `<i class="fa-solid fa-circle-info"></i> Vence el día ${fx.dueDay} | Cuota ${fx.paidInstallments} de ${fx.totalInstallments} (Quedan ${remaining})`;
+        }
+
+        item.innerHTML = `
+            <div class="tx-category-icon" style="background: rgba(${hexToRgb(categoryMeta.color)}, 0.12); color: ${categoryMeta.color};">
+                <i class="fa-solid ${categoryMeta.icon}"></i>
+            </div>
+            <div class="tx-details">
+                <div class="tx-title">${fx.concept}</div>
+                <div class="tx-meta">
+                    <span class="tx-date">${metaText}</span>
+                    <span class="tx-cat-name"><i class="fa-solid ${categoryMeta.icon}"></i> ${categoryMeta.name}</span>
+                </div>
+            </div>
+            <div class="tx-amount expense">
+                -${formatter.format(fx.amount)}
+            </div>
+            <div class="tx-actions">
+                <!-- Registrar Pago Rápido -->
+                <button class="btn-icon register-pay-btn" data-id="${fx.id}" title="${fx.isInstallment ? 'Pagar Siguiente Cuota' : 'Registrar Pago de Este Mes'}" style="color: var(--color-income);">
+                    <i class="fa-solid fa-circle-check"></i>
+                </button>
+                <!-- Eliminar Gasto Fijo -->
+                <button class="btn-icon delete-fx-btn" data-id="${fx.id}" title="Eliminar Gasto Fijo">
+                    <i class="fa-solid fa-trash-can"></i>
+                </button>
+            </div>
+        `;
+
+        // Eventos
+        item.querySelector('.delete-fx-btn').addEventListener('click', (e) => {
+            const id = e.currentTarget.getAttribute('data-id');
+            deleteFixedExpense(id);
+        });
+
+        item.querySelector('.register-pay-btn').addEventListener('click', (e) => {
+            const id = e.currentTarget.getAttribute('data-id');
+            registerFixedExpensePayment(id);
+        });
+
+        container.appendChild(item);
+    });
+}
+
+function deleteFixedExpense(id) {
+    const fx = state.fixedExpenses.find(f => f.id === id);
+    if (!fx) return;
+
+    if (confirm(`¿Estás seguro de que quieres eliminar el gasto fijo "${fx.concept}"?`)) {
+        state.fixedExpenses = state.fixedExpenses.filter(f => f.id !== id);
+        saveState();
+        showToast("Gasto fijo eliminado.", "success");
+        renderFixedExpensesList();
+    }
+}
+
+function registerFixedExpensePayment(id) {
+    const fx = state.fixedExpenses.find(f => f.id === id);
+    if (!fx) return;
+
+    const today = new Date().toISOString().split('T')[0];
+    
+    let confirmMsg = `¿Quieres registrar un movimiento de Egreso hoy por $${fx.amount} para "${fx.concept}"?`;
+    let conceptName = `${fx.concept} (Fijo)`;
+    
+    if (fx.isInstallment) {
+        const nextInstallment = fx.paidInstallments + 1;
+        confirmMsg = `¿Quieres registrar la cuota ${nextInstallment} de ${fx.totalInstallments} de "${fx.concept}" por un importe de $${fx.amount}?`;
+        conceptName = `${fx.concept} (Cuota ${nextInstallment}/${fx.totalInstallments})`;
+    }
+
+    if (confirm(confirmMsg)) {
+        // Registrar movimiento
+        const newTx = {
+            id: 'tx-' + Date.now(),
+            concept: conceptName,
+            type: 'expense',
+            amount: fx.amount,
+            category: fx.category,
+            date: today,
+            notes: fx.isInstallment 
+                ? `Pago de cuota ${fx.paidInstallments + 1} de ${fx.totalInstallments} (Gastos Fijos)`
+                : 'Registrado desde la sección de Gastos Fijos'
+        };
+
+        state.transactions.unshift(newTx);
+
+        // Si es cuota, incrementar el contador
+        if (fx.isInstallment) {
+            fx.paidInstallments++;
+            
+            // Si ya se pagaron todas las cuotas, se elimina de la lista de gastos recurrentes
+            if (fx.paidInstallments >= fx.totalInstallments) {
+                state.fixedExpenses = state.fixedExpenses.filter(f => f.id !== id);
+                showToast(`¡Felicidades! Has finalizado el pago de todas las cuotas de "${fx.concept}".`, "success");
+            } else {
+                showToast(`Pago de cuota ${fx.paidInstallments}/${fx.totalInstallments} de "${fx.concept}" registrado.`, "success");
+            }
+        } else {
+            showToast(`Pago de "${fx.concept}" registrado en tus movimientos.`, "success");
+        }
+
+        saveState();
+        renderAll();
+    }
+}
+
+function renderFixedExpensesTab() {
+    updateFixedExpenseCategoryOptions();
+    renderFixedExpensesList();
+}
+
+function updateFixedExpenseCategoryOptions() {
+    const select = document.getElementById('fx-category');
+    if (!select) return;
+    select.innerHTML = '';
+    const list = CATEGORIES.expense;
+    for (const key in list) {
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = list[key].name;
+        select.appendChild(opt);
+    }
+}
+
+// ==========================================================================
+// FILTROS DEL HISTORIAL
+// ==========================================================================
+function updateFilterCategories() {
+    const categorySelect = document.getElementById('filter-category');
+    if (!categorySelect) return;
+    categorySelect.innerHTML = '<option value="all">Todas las Categorías</option>';
+    
+    // Agregar ingresos
+    const incomeOptGroup = document.createElement('optgroup');
+    incomeOptGroup.label = 'Ingresos';
+    for (const key in CATEGORIES.income) {
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = CATEGORIES.income[key].name;
+        incomeOptGroup.appendChild(opt);
+    }
+    categorySelect.appendChild(incomeOptGroup);
+
+    // Agregar egresos
+    const expenseOptGroup = document.createElement('optgroup');
+    expenseOptGroup.label = 'Egresos';
+    for (const key in CATEGORIES.expense) {
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = CATEGORIES.expense[key].name;
+        expenseOptGroup.appendChild(opt);
+    }
+    categorySelect.appendChild(expenseOptGroup);
+}
+
+function initFilters() {
+    const searchInput = document.getElementById('filter-search');
+    const typeSelect = document.getElementById('filter-type');
+    const categorySelect = document.getElementById('filter-category');
+    const dateSelect = document.getElementById('filter-date');
+    const customDateRange = document.getElementById('custom-date-range');
+    const startDateInput = document.getElementById('filter-start-date');
+    const endDateInput = document.getElementById('filter-end-date');
+
+    updateFilterCategories();
+
+    // Eventos de filtro
+    const applyFilters = () => {
+        renderTransactionsList();
+    };
+
+    searchInput.addEventListener('input', applyFilters);
+    typeSelect.addEventListener('change', applyFilters);
+    categorySelect.addEventListener('change', applyFilters);
+    dateSelect.addEventListener('change', () => {
+        if (dateSelect.value === 'custom') {
+            customDateRange.style.display = 'grid';
+        } else {
+            customDateRange.style.display = 'none';
+        }
+        applyFilters();
+    });
+    startDateInput.addEventListener('change', applyFilters);
+    endDateInput.addEventListener('change', applyFilters);
+}
+
+// ==========================================================================
+// PROCESAMIENTO Y FILTRADO DE DATOS
+// ==========================================================================
+function getFilteredTransactions() {
+    const search = document.getElementById('filter-search').value.toLowerCase().trim();
+    const type = document.getElementById('filter-type').value;
+    const category = document.getElementById('filter-category').value;
+    const dateRange = document.getElementById('filter-date').value;
+    const startDateVal = document.getElementById('filter-start-date').value;
+    const endDateVal = document.getElementById('filter-end-date').value;
+
+    const today = new Date();
+    const currentYearMonth = today.toISOString().substring(0, 7); // YYYY-MM
+    
+    // Obtener mes anterior
+    const lastMonthDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+    const lastYearMonth = lastMonthDate.toISOString().substring(0, 7);
+
+    return state.transactions.filter(tx => {
+        // Filtro por tipo
+        if (type !== 'all' && tx.type !== type) return false;
+
+        // Filtro por categoría
+        if (category !== 'all' && tx.category !== category) return false;
+
+        // Filtro de búsqueda textual
+        if (search) {
+            const inConcept = tx.concept.toLowerCase().includes(search);
+            const inNotes = tx.notes && tx.notes.toLowerCase().includes(search);
+            if (!inConcept && !inNotes) return false;
+        }
+
+        // Filtro por rango de fecha
+        if (dateRange === 'this-month') {
+            if (!tx.date.startsWith(currentYearMonth)) return false;
+        } else if (dateRange === 'last-month') {
+            if (!tx.date.startsWith(lastYearMonth)) return false;
+        } else if (dateRange === 'custom') {
+            if (startDateVal && tx.date < startDateVal) return false;
+            if (endDateVal && tx.date > endDateVal) return false;
+        }
+
+        return true;
+    });
+}
+
+// ==========================================================================
+// RENDERIZADO DE INTERFAZ Y COMPONENTES
+// ==========================================================================
+function renderAll() {
+    renderKPIs();
+    renderCharts();
+    renderBudgetProgress();
+    renderTransactionsList();
+    renderBudgetsFormList();
+    renderDeleteCategoriesList();
+    renderFixedExpensesList();
+    renderNotesList();
+    renderNoteEditor();
+}
+
+function renderDashboard() {
+    renderKPIs();
+    renderCharts();
+    renderBudgetProgress();
+}
+
+// Resumen del mes transacciones
+function renderTransactionsTab() {
+    renderTransactionsList();
+}
+
+function renderBudgetsTab() {
+    renderBudgetsFormList();
+    renderDeleteCategoriesList();
+    renderBudgetProgress();
+}
+
+function renderNotesTab() {
+    renderNotesList();
+    renderNoteEditor();
+}
+
+// 1. Render de KPIs
+function renderKPIs() {
+    let totalIncome = 0;
+    let totalExpense = 0;
+    
+    state.transactions.forEach(tx => {
+        const amt = tx.amount;
+        if (tx.type === 'income') {
+            totalIncome += amt;
+        } else {
+            totalExpense += amt;
+        }
+    });
+
+    const balance = totalIncome - totalExpense;
+    
+    // Formateadores de moneda
+    const formatter = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
+
+    // Saldo Neto
+    const balanceVal = document.getElementById('total-balance-val');
+    if (balanceVal) {
+        balanceVal.textContent = formatter.format(balance);
+        const balanceCard = document.getElementById('kpi-balance');
+        if (balanceCard) {
+            if (balance < 0) {
+                balanceVal.style.color = 'var(--color-expense)';
+                balanceCard.style.boxShadow = '0 0 20px rgba(244, 63, 94, 0.15)';
+            } else {
+                balanceVal.style.color = 'var(--color-income)';
+                balanceCard.style.boxShadow = '0 0 20px rgba(16, 185, 129, 0.15)';
+            }
+        }
+    }
+
+    // Totales
+    const incVal = document.getElementById('total-income-val');
+    if (incVal) incVal.textContent = formatter.format(totalIncome);
+
+    const expVal = document.getElementById('total-expense-val');
+    if (expVal) expVal.textContent = formatter.format(totalExpense);
+
+    // Tasa de Ahorro
+    const savingsVal = document.getElementById('savings-rate-val');
+    const savingsDesc = document.getElementById('savings-rate-desc');
+    if (savingsVal && savingsDesc) {
+        if (totalIncome > 0) {
+            const rate = ((totalIncome - totalExpense) / totalIncome) * 100;
+            savingsVal.textContent = (rate < 0 ? '0' : rate.toFixed(1)) + '%';
+            savingsDesc.textContent = `Ahorraste ${formatter.format(Math.max(0, totalIncome - totalExpense))} en total`;
+        } else {
+            savingsVal.textContent = '0%';
+            savingsDesc.textContent = 'Sin ingresos registrados';
+        }
+    }
+}
+
+// 2. Render de Gráficos (Chart.js)
+function renderCharts() {
+    const isDark = !document.body.classList.contains('light-theme');
+    const textColor = isDark ? '#9ca3af' : '#4b5563';
+    const gridColor = isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
+
+    // A. GRÁFICO HISTÓRICO MENSUAL (Últimos 6 meses)
+    const monthlyTrendCtx = document.getElementById('monthlyTrendChart');
+    if (monthlyTrendCtx) {
+        if (trendChartInstance) {
+            trendChartInstance.destroy();
+        }
+
+        // Obtener transacciones ordenadas por fecha para agrupar por meses
+        const monthlyData = {};
+        
+        // Inicializar los últimos 6 meses para que no esté vacío el gráfico
+        const today = new Date();
+        for (let i = 5; i >= 0; i--) {
+            const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+            const key = d.toISOString().substring(0, 7); // YYYY-MM
+            monthlyData[key] = { income: 0, expense: 0 };
+        }
+
+        // Sumar transacciones reales
+        state.transactions.forEach(tx => {
+            const key = tx.date.substring(0, 7);
+            if (monthlyData[key] !== undefined) {
+                monthlyData[key][tx.type] += tx.amount;
+            }
+        });
+
+        const labels = Object.keys(monthlyData).map(key => {
+            const [year, month] = key.split('-');
+            const date = new Date(year, parseInt(month) - 1, 1);
+            return date.toLocaleDateString('es-ES', { month: 'short', year: '2-digit' });
+        });
+
+        const incomes = Object.values(monthlyData).map(d => d.income);
+        const expenses = Object.values(monthlyData).map(d => d.expense);
+
+        trendChartInstance = new Chart(monthlyTrendCtx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Ingresos',
+                        data: incomes,
+                        backgroundColor: 'rgba(16, 185, 129, 0.75)',
+                        borderColor: '#10b981',
+                        borderWidth: 1,
+                        borderRadius: 4
+                    },
+                    {
+                        label: 'Egresos',
+                        data: expenses,
+                        backgroundColor: 'rgba(244, 63, 94, 0.75)',
+                        borderColor: '#f43f5e',
+                        borderWidth: 1,
+                        borderRadius: 4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: { color: textColor, font: { family: 'Outfit' } }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: textColor, font: { family: 'Plus Jakarta Sans' } }
+                    },
+                    y: {
+                        grid: { color: gridColor },
+                        ticks: { color: textColor, font: { family: 'Plus Jakarta Sans' } }
+                    }
+                }
+            }
+        });
+    }
+
+    // B. GRÁFICO DONA CATEGORÍAS (Gastos del Mes Actual)
+    const categoryDistributionCtx = document.getElementById('categoryDistributionChart');
+    if (categoryDistributionCtx) {
+        if (distChartInstance) {
+            distChartInstance.destroy();
+        }
+
+        const currentMonth = new Date().toISOString().substring(0, 7);
+        const totalsByCategory = {};
+        
+        // Inicializar categorías de gastos
+        for (const cat in CATEGORIES.expense) {
+            totalsByCategory[cat] = 0;
+        }
+
+        // Sumar egresos del mes actual
+        state.transactions.forEach(tx => {
+            if (tx.type === 'expense' && tx.date.startsWith(currentMonth)) {
+                if (totalsByCategory[tx.category] !== undefined) {
+                    totalsByCategory[tx.category] += tx.amount;
+                } else {
+                    totalsByCategory.others = (totalsByCategory.others || 0) + tx.amount;
+                }
+            }
+        });
+
+        // Filtrar categorías con gastos mayor a 0
+        const dataLabels = [];
+        const dataValues = [];
+        const colors = [];
+
+        for (const cat in totalsByCategory) {
+            const amt = totalsByCategory[cat];
+            if (amt > 0) {
+                dataLabels.push(CATEGORIES.expense[cat] ? CATEGORIES.expense[cat].name : cat);
+                dataValues.push(amt);
+                colors.push(CATEGORIES.expense[cat] ? CATEGORIES.expense[cat].color : '#6b7280');
+            }
+        }
+
+        // Si no hay gastos este mes, mostrar estado vacío en el gráfico
+        if (dataValues.length === 0) {
+            dataLabels.push('Sin gastos');
+            dataValues.push(1);
+            colors.push(isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)');
+        }
+
+        distChartInstance = new Chart(categoryDistributionCtx, {
+            type: 'doughnut',
+            data: {
+                labels: dataLabels,
+                datasets: [{
+                    data: dataValues,
+                    backgroundColor: colors,
+                    borderWidth: isDark ? 2 : 1,
+                    borderColor: isDark ? '#0b0f19' : '#ffffff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'right',
+                        labels: { color: textColor, font: { family: 'Outfit', size: 10 } }
+                    }
+                },
+                cutout: '70%'
+            }
+        });
+    }
+}
+
+// 3. Render de Barras de Progreso de Presupuestos
+function renderBudgetProgress() {
+    const list = CATEGORIES.expense;
+    const currentMonth = new Date().toISOString().substring(0, 7);
+    
+    // Sumar consumos del mes por categoría
+    const spentByCategory = {};
+    for (const key in list) {
+        spentByCategory[key] = 0;
+    }
+    state.transactions.forEach(tx => {
+        if (tx.type === 'expense' && tx.date.startsWith(currentMonth)) {
+            if (spentByCategory[tx.category] !== undefined) {
+                spentByCategory[tx.category] += tx.amount;
+            }
+        }
+    });
+
+    const formatter = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
+
+    // HTML builders
+    let dashboardHTML = '';
+    let budgetsPageHTML = '';
+    let hasBudgets = false;
+
+    for (const key in list) {
+        const limit = state.budgets[key] || 0;
+        if (limit <= 0) continue; // Si no tiene presupuesto asignado, no lo mostramos
+        
+        hasBudgets = true;
+        const spent = spentByCategory[key];
+        const percent = Math.min(100, (spent / limit) * 100);
+        
+        // Color de barra
+        let progressClass = 'progress-green';
+        if (percent >= 90) {
+            progressClass = 'progress-red';
+        } else if (percent >= 70) {
+            progressClass = 'progress-yellow';
+        }
+
+        const itemHTML = `
+            <div class="budget-progress-item">
+                <div class="budget-progress-header">
+                    <span class="budget-category-name" title="${list[key].name}">
+                        <i class="fa-solid ${list[key].icon}" style="color:${list[key].color};"></i>
+                        ${list[key].name}
+                    </span>
+                    <span class="budget-percentage">${percent.toFixed(0)}%</span>
+                </div>
+                <div class="budget-progress-bar-container">
+                    <div class="budget-progress-bar-fill ${progressClass}" style="width: ${percent}%;"></div>
+                </div>
+                <div class="budget-amounts">
+                    <span>Gastado: ${formatter.format(spent)}</span>
+                    <span>Límite: ${formatter.format(limit)}</span>
+                </div>
+            </div>
+        `;
+        dashboardHTML += itemHTML;
+        budgetsPageHTML += itemHTML;
+    }
+
+    // Dashboard container
+    const dbContainer = document.getElementById('dashboard-budget-list');
+    if (dbContainer) {
+        if (hasBudgets) {
+            dbContainer.innerHTML = dashboardHTML;
+        } else {
+            dbContainer.innerHTML = `
+                <div style="grid-column: 1 / -1; text-align: center; padding: 2rem; color: var(--text-muted); font-size: 0.9rem;">
+                    <i class="fa-solid fa-circle-info" style="font-size: 1.5rem; margin-bottom: 0.5rem; display:block;"></i>
+                    No has establecido presupuestos límite mensuales todavía.
+                    <button class="btn btn-secondary" onclick="document.getElementById('nav-budgets').click();" style="margin-top:0.75rem; padding:0.4rem 0.8rem; font-size:0.8rem;">
+                        Configurar Presupuestos
+                    </button>
+                </div>
+            `;
+        }
+    }
+
+    // Budgets page container
+    const pgContainer = document.getElementById('budgets-page-progress');
+    if (pgContainer) {
+        if (hasBudgets) {
+            pgContainer.innerHTML = budgetsPageHTML;
+        } else {
+            pgContainer.innerHTML = `
+                <div class="empty-state">
+                    <i class="fa-solid fa-sliders"></i>
+                    <p>Configura presupuestos en el panel izquierdo para visualizarlos aquí.</p>
+                </div>
+            `;
+        }
+    }
+}
+
+// 4. Render de la Lista de Transacciones (con Filtros)
+function renderTransactionsList() {
+    const container = document.getElementById('transactions-list-container');
+    if (!container) return;
+    const filtered = getFilteredTransactions();
+    const formatter = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
+
+    if (filtered.length === 0) {
+        container.innerHTML = `
+            <div class="empty-state">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <p>No se encontraron transacciones con los filtros seleccionados.</p>
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = '';
+    filtered.forEach(tx => {
+        const item = document.createElement('div');
+        item.className = 'transaction-item';
+
+        const categoryMeta = CATEGORIES[tx.type][tx.category] || { name: tx.category, icon: 'fa-question', color: '#6b7280' };
+        const dateFormatted = tx.date.split('-').reverse().join('/'); // DD/MM/YYYY
+
+        item.innerHTML = `
+            <div class="tx-category-icon" style="background: rgba(${hexToRgb(categoryMeta.color)}, 0.12); color: ${categoryMeta.color};">
+                <i class="fa-solid ${categoryMeta.icon}"></i>
+            </div>
+            <div class="tx-details">
+                <div class="tx-title">${tx.concept}</div>
+                <div class="tx-meta">
+                    <span class="tx-date"><i class="fa-regular fa-calendar"></i> ${dateFormatted}</span>
+                    <span class="tx-cat-name"><i class="fa-solid ${categoryMeta.icon}"></i> ${categoryMeta.name}</span>
+                    ${tx.notes ? `<span class="tx-note" title="${tx.notes}"><i class="fa-regular fa-comment"></i> ${tx.notes}</span>` : ''}
+                </div>
+            </div>
+            <div class="tx-amount ${tx.type}">
+                ${tx.type === 'income' ? '+' : '-'}${formatter.format(tx.amount)}
+            </div>
+            <div class="tx-actions">
+                <button class="btn-icon" data-id="${tx.id}" title="Eliminar Movimiento">
+                    <i class="fa-solid fa-trash-can"></i>
+                </button>
+            </div>
+        `;
+
+        // Evento botón eliminar
+        item.querySelector('.btn-icon').addEventListener('click', (e) => {
+            const txId = e.currentTarget.getAttribute('data-id');
+            deleteTransaction(txId);
+        });
+
+        container.appendChild(item);
+    });
+}
+
+function deleteTransaction(id) {
+    if (confirm("¿Estás seguro de que quieres eliminar esta transacción?")) {
+        state.transactions = state.transactions.filter(t => t.id !== id);
+        saveState();
+        showToast("Transacción eliminada con éxito.", "success");
+        renderAll();
+    }
+}
+
+// Convertidor de hexadecimal a RGB para transparencias de CSS variables en línea
+function hexToRgb(hex) {
+    if (hex.startsWith('rgb')) {
+        return hex.replace(/[^\d,]/g, '');
+    }
+    const shorthandRegex = /^#?([a-f\d])([a-f\d])([a-f\d])$/i;
+    const fullHex = hex.replace(shorthandRegex, (m, r, g, b) => r + r + g + g + b + b);
+    const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(fullHex);
+    return result ? `${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}` : '99, 102, 241';
+}
+
+// ==========================================================================
+// GESTOR DE NOTAS Y LECTOR DE ARCHIVOS (Drag & Drop)
+// ==========================================================================
+function initNotesManager() {
+    const newNoteBtn = document.getElementById('new-note-btn');
+    const saveNoteBtn = document.getElementById('save-note-btn');
+    const deleteNoteBtn = document.getElementById('delete-note-btn');
+    const dropZone = document.getElementById('drag-drop-zone');
+    const filePicker = document.getElementById('note-file-picker');
+
+    if (!newNoteBtn) return; // Validación básica de entorno
+
+    // Botón Nueva Nota
+    newNoteBtn.addEventListener('click', () => {
+        const newNote = {
+            id: 'note-' + Date.now(),
+            title: 'Nueva Nota Financiera',
+            content: '',
+            date: new Date().toISOString()
+        };
+        state.notes.unshift(newNote);
+        state.activeNoteId = newNote.id;
+        saveState();
+        renderNotesTab();
+        showToast("Nueva nota creada.", "success");
+    });
+
+    // Guardar Nota
+    saveNoteBtn.addEventListener('click', () => {
+        if (!state.activeNoteId) {
+            showToast("No hay ninguna nota activa para guardar.", "error");
+            return;
+        }
+        
+        const title = document.getElementById('note-title').value.trim();
+        const content = document.getElementById('note-content').value;
+
+        if (!title) {
+            showToast("El título de la nota no puede estar vacío.", "error");
+            return;
+        }
+
+        const noteIndex = state.notes.findIndex(n => n.id === state.activeNoteId);
+        if (noteIndex !== -1) {
+            state.notes[noteIndex].title = title;
+            state.notes[noteIndex].content = content;
+            state.notes[noteIndex].date = new Date().toISOString();
+            saveState();
+            renderNotesList();
+            showToast("Nota guardada con éxito.", "success");
+        }
+    });
+
+    // Eliminar Nota (desde el editor — con soporte deshacer)
+    deleteNoteBtn.addEventListener('click', () => {
+        if (!state.activeNoteId) {
+            showToast("No hay ninguna nota activa para eliminar.", "error");
+            return;
+        }
+
+        const noteToDelete = state.notes.find(n => n.id === state.activeNoteId);
+        if (!noteToDelete) return;
+
+        state.notes = state.notes.filter(n => n.id !== state.activeNoteId);
+        state.activeNoteId = state.notes.length > 0 ? state.notes[0].id : null;
+        saveState();
+        renderNotesTab();
+        showUndoBtnForNote(noteToDelete);
+        showToast('Nota eliminada. Puedes deshacer.', 'warning');
+    });
+
+    // Drag & Drop
+    const handleDragOver = (e) => {
+        e.preventDefault();
+        dropZone.classList.add('dragover');
+    };
+
+    const handleDragLeave = (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+    };
+
+    const handleDrop = (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+            processImportedNote(files[0]);
+        }
+    };
+
+    dropZone.addEventListener('dragover', handleDragOver);
+    dropZone.addEventListener('dragenter', handleDragOver);
+    dropZone.addEventListener('dragleave', handleDragLeave);
+    dropZone.addEventListener('drop', handleDrop);
+
+    // Buscar archivo alternativo
+    filePicker.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+            processImportedNote(e.target.files[0]);
+        }
+    });
+}
+
+function processImportedNote(file) {
+    const reader = new FileReader();
+    const fileName = file.name;
+    const extension = fileName.split('.').pop().toLowerCase();
+
+    // Validar extensión
+    if (!['txt', 'md', 'json'].includes(extension)) {
+        showToast("Solo se admiten archivos .txt, .md o .json", "error");
+        return;
+    }
+
+    reader.onload = (e) => {
+        const textContent = e.target.result;
+        
+        // Si el archivo es JSON, comprobamos si es un backup o es una estructura de nota
+        if (extension === 'json') {
+            try {
+                const parsed = JSON.parse(textContent);
+                // Si parece un backup, advertimos
+                if (parsed.transactions && parsed.budgets) {
+                    showToast("Este archivo parece un respaldo de base de datos. Ve a la pestaña 'Ajustes' para restaurarlo.", "warning");
+                    return;
+                }
+                // Si es un objeto de nota individual o arreglo de notas
+                if (parsed.title && parsed.content) {
+                    importSingleNote(parsed.title, parsed.content);
+                } else {
+                    showToast("El archivo JSON no tiene la estructura de una nota válida.", "error");
+                }
+            } catch (err) {
+                showToast("Error de análisis JSON en el archivo importado.", "error");
+            }
+        } else {
+            // Textos y Markdown
+            const noteTitle = fileName.replace(/\.[^/.]+$/, ""); // quitar extensión
+            importSingleNote(noteTitle, textContent);
+        }
+    };
+
+    reader.readAsText(file);
+}
+
+function importSingleNote(title, content) {
+    const newNote = {
+        id: 'note-' + Date.now(),
+        title: title,
+        content: content,
+        date: new Date().toISOString()
+    };
+    state.notes.unshift(newNote);
+    state.activeNoteId = newNote.id;
+    saveState();
+    renderNotesTab();
+    showToast(`Artículo "${title}" importado con éxito.`, "success");
+}
+
+function renderNotesList() {
+    const container = document.getElementById('notes-list-container');
+    if (!container) return;
+    container.innerHTML = '';
+
+    if (state.notes.length === 0) {
+        container.innerHTML = `
+            <div style="text-align: center; padding: 1.5rem; color: var(--text-muted); font-size: 0.85rem;">
+                No tienes notas guardadas.
+            </div>
+        `;
+        return;
+    }
+
+    state.notes.forEach(note => {
+        const item = document.createElement('div');
+        item.className = `note-card-item ${state.activeNoteId === note.id ? 'active' : ''}`;
+        item.setAttribute('data-id', note.id);
+
+        const dateObj = new Date(note.date);
+        const dateStr = dateObj.toLocaleDateString('es-AR') + ' ' + dateObj.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+
+        const excerpt = note.content ? note.content : 'Sin contenido...';
+
+        item.innerHTML = `
+            <div class="note-card-title" style="padding-right: 2rem;">${note.title}</div>
+            <div class="note-card-excerpt" style="padding-right: 2rem;">${excerpt}</div>
+            <div class="note-card-date">${dateStr}</div>
+            <button class="note-delete-btn" title="Eliminar nota" aria-label="Eliminar nota">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        `;
+
+        // Click en la tarjeta (excluye el botón borrar)
+        item.addEventListener('click', (e) => {
+            if (e.target.closest('.note-delete-btn')) return;
+            state.activeNoteId = note.id;
+            renderNotesList();
+            renderNoteEditor();
+        });
+
+        // Botón borrar individual con animación + deshacer
+        const deleteBtn = item.querySelector('.note-delete-btn');
+        if (deleteBtn) {
+            deleteBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const noteToDelete = state.notes.find(n => n.id === note.id);
+                if (!noteToDelete) return;
+
+                // Animación de salida
+                item.classList.add('removing');
+                setTimeout(() => {
+                    state.notes = state.notes.filter(n => n.id !== note.id);
+                    if (state.activeNoteId === note.id) {
+                        state.activeNoteId = state.notes.length > 0 ? state.notes[0].id : null;
+                    }
+                    saveState();
+                    renderNotesTab();
+                    showUndoBtnForNote(noteToDelete);
+                    showToast('Nota eliminada. Puedes deshacer.', 'warning');
+                }, 280);
+            });
+        }
+
+        container.appendChild(item);
+    });
+}
+
+function renderNoteEditor() {
+    const note = state.notes.find(n => n.id === state.activeNoteId);
+    const titleInput = document.getElementById('note-title');
+    const contentTextarea = document.getElementById('note-content');
+    const deleteBtn = document.getElementById('delete-note-btn');
+    const saveBtn = document.getElementById('save-note-btn');
+
+    if (!titleInput) return; // Seguridad de DOM
+
+    if (note) {
+        titleInput.value = note.title;
+        contentTextarea.value = note.content;
+        titleInput.disabled = false;
+        contentTextarea.disabled = false;
+        deleteBtn.disabled = false;
+        saveBtn.disabled = false;
+    } else {
+        titleInput.value = '';
+        contentTextarea.value = '';
+        titleInput.disabled = true;
+        contentTextarea.disabled = true;
+        deleteBtn.disabled = true;
+        saveBtn.disabled = true;
+    }
+}
+
+// ==========================================================================
+// RESPALDO Y RESTAURACIÓN DE DATOS (JSON / CSV)
+// ==========================================================================
+function initBackupRestore() {
+    const exportJsonBtn = document.getElementById('export-json-btn');
+    const importJsonPicker = document.getElementById('import-json-picker');
+    const exportCsvBtn = document.getElementById('export-csv-btn');
+    const resetAllBtn = document.getElementById('reset-all-btn');
+
+    if (!exportJsonBtn) return;
+
+    // Exportar JSON
+    exportJsonBtn.addEventListener('click', () => {
+        const backupData = {
+            version: '1.2',
+            transactions: state.transactions,
+            budgets: state.budgets,
+            notes: state.notes,
+            categories: CATEGORIES,
+            fixedExpenses: state.fixedExpenses
+        };
+
+        const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `balance_gastos_backup_${new Date().toISOString().split('T')[0]}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("Respaldo JSON descargado con éxito.", "success");
+    });
+
+    // Importar JSON
+    importJsonPicker.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            try {
+                const parsed = JSON.parse(event.target.result);
+                
+                // Validación básica de esquema
+                if (parsed.transactions && Array.isArray(parsed.transactions) && parsed.budgets && parsed.notes) {
+                    if (confirm("Esto reemplazará todos tus movimientos, presupuestos y notas actuales con el archivo de respaldo. ¿Deseas continuar?")) {
+                        state.transactions = parsed.transactions;
+                        state.budgets = parsed.budgets;
+                        state.notes = parsed.notes;
+                        state.fixedExpenses = parsed.fixedExpenses || [];
+                        state.activeNoteId = state.notes.length > 0 ? state.notes[0].id : null;
+                        
+                        if (parsed.categories) {
+                            CATEGORIES = parsed.categories;
+                            saveCategories();
+                        }
+
+                        saveState();
+                        renderAll();
+                        showToast("Respaldo restaurado con éxito.", "success");
+                    }
+                } else {
+                    showToast("El archivo de respaldo no es válido o está corrupto.", "error");
+                }
+            } catch (err) {
+                showToast("Error al leer el archivo JSON.", "error");
+            }
+        };
+        reader.readAsText(file);
+    });
+
+    // Exportar CSV
+    exportCsvBtn.addEventListener('click', () => {
+        if (state.transactions.length === 0) {
+            showToast("No hay transacciones para exportar.", "error");
+            return;
+        }
+
+        // Cabeceras CSV
+        let csvContent = "Concepto,Tipo,Monto,Fecha,Categoria,Notas\n";
+
+        state.transactions.forEach(tx => {
+            const catName = CATEGORIES[tx.type][tx.category] ? CATEGORIES[tx.type][tx.category].name : tx.category;
+            // Escapar comillas dobles
+            const conceptEsc = tx.concept.replace(/"/g, '""');
+            const notesEsc = tx.notes ? tx.notes.replace(/"/g, '""') : '';
+            
+            csvContent += `"${conceptEsc}","${tx.type === 'income' ? 'Ingreso' : 'Egreso'}",${tx.amount},"${tx.date}","${catName}","${notesEsc}"\n`;
+        });
+
+        const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csvContent], { type: 'text/csv;charset=utf-8;' }); // BOM UTF-8 para Excel
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `balance_gastos_movimientos_${new Date().toISOString().split('T')[0]}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("Historial CSV descargado.", "success");
+    });
+
+    // Resetear todo
+    resetAllBtn.addEventListener('click', () => {
+        if (confirm("¡ATENCIÓN! Se borrarán de forma irreversible todos tus ingresos, egresos, presupuestos, gastos fijos y notas guardados. ¿Deseas restablecer la aplicación?")) {
+            localStorage.removeItem('bg_transactions');
+            localStorage.removeItem('bg_budgets');
+            localStorage.removeItem('bg_notes');
+            localStorage.removeItem('bg_theme');
+            localStorage.removeItem('bg_categories');
+            localStorage.removeItem('bg_fixed_expenses');
+            
+            showToast("Datos borrados. Recargando aplicación...", "warning");
+            setTimeout(() => {
+                window.location.reload();
+            }, 1500);
+        }
+    });
+}
+
+// ==========================================================================
+// CALCULADORA FLOTANTE — FABs EN GRUPO (se arrastran juntos)
+// ==========================================================================
+let calcExpression = ''; // Variable global para que los cálculos persistan entre páginas
+
+function initCalculator() {
+    const fabsGroup = document.getElementById('fabs-group');
+    const calcFab   = document.getElementById('calc-floating-btn');
+    const widget    = document.getElementById('calc-widget');
+    const closeBtn  = document.getElementById('calc-close-btn');
+    const display   = document.getElementById('calc-display');
+    const buttons   = document.querySelectorAll('.calc-btn');
+
+    if (!fabsGroup || !calcFab || !widget) return;
+
+    // ── Arrastre del GRUPO completo ─────────────────────────────────────────
+    let dragStartX, dragStartY, groupStartLeft, groupStartTop;
+    let isDragging = false;
+
+    fabsGroup.addEventListener('pointerdown', (e) => {
+        // Solo arrastrar desde el fondo del grupo, no desde los botones FAB en sí
+        // (los clicks en los FABs se manejan con pointerup)
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        isDragging = false;
+
+        // Convertir posición CSS (bottom/right) a top/left para poder moverlo
+        const rect = fabsGroup.getBoundingClientRect();
+        groupStartLeft = rect.left;
+        groupStartTop  = rect.top;
+
+        // Quitar bottom/right y poner top/left equivalentes
+        fabsGroup.style.left   = groupStartLeft + 'px';
+        fabsGroup.style.top    = groupStartTop  + 'px';
+        fabsGroup.style.bottom = 'auto';
+        fabsGroup.style.right  = 'auto';
+
+        fabsGroup.setPointerCapture(e.pointerId);
+
+        const onMove = (ev) => {
+            const dx = ev.clientX - dragStartX;
+            const dy = ev.clientY - dragStartY;
+
+            if (!isDragging && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) {
+                isDragging = true;
+                fabsGroup.style.transition = 'none'; // sin transición durante arrastre
+            }
+
+            if (isDragging) {
+                fabsGroup.style.left = (groupStartLeft + dx) + 'px';
+                fabsGroup.style.top  = (groupStartTop  + dy) + 'px';
+            }
+        };
+
+        const onUp = (ev) => {
+            fabsGroup.style.transition = '';
+            fabsGroup.removeEventListener('pointermove', onMove);
+            fabsGroup.removeEventListener('pointerup', onUp);
+        };
+
+        fabsGroup.addEventListener('pointermove', onMove);
+        fabsGroup.addEventListener('pointerup', onUp);
+    });
+
+    // ── Toggle calculadora ──────────────────────────────────────────────────
+    let calcStartX, calcStartY;
+
+    calcFab.addEventListener('pointerdown', (e) => {
+        calcStartX = e.clientX;
+        calcStartY = e.clientY;
+        e.stopPropagation(); // No propagar al grupo
+    });
+
+    calcFab.addEventListener('pointerup', (e) => {
+        e.stopPropagation();
+        if (Math.abs(e.clientX - calcStartX) < 6 && Math.abs(e.clientY - calcStartY) < 6) {
+            toggleCalculator();
+        }
+    });
+
+    function toggleCalculator() {
+        if (widget.style.display === 'none' || !widget.style.display) {
+            widget.style.display = 'flex';
+            // Posicionar la calculadora a la izquierda del grupo
+            if (!widget._positioned) {
+                const groupRect = fabsGroup.getBoundingClientRect();
+                widget.style.top    = Math.max(10, groupRect.top - 280) + 'px';
+                widget.style.left   = Math.max(10, groupRect.left - 290) + 'px';
+                widget.style.bottom = 'auto';
+                widget.style.right  = 'auto';
+                widget._positioned  = true;
+            }
+            if (display) display.value = calcExpression || '0';
+        } else {
+            widget.style.display = 'none';
+        }
+    }
+
+    if (closeBtn) {
+        closeBtn.addEventListener('click', () => {
+            widget.style.display = 'none';
+        });
+    }
+
+    // La tarjeta calculadora sigue siendo arrastrable por su propio header
+    makeElementDraggable(widget, document.getElementById('calc-header'));
+
+    // ── Botones de la calculadora ───────────────────────────────────────────
+    buttons.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const val = btn.getAttribute('data-val');
+            handleCalcButtonClick(val);
+        });
+    });
+
+    function handleCalcButtonClick(val) {
+        if (!display) return;
+
+        if (val === 'C') {
+            calcExpression = '';
+            display.value = '0';
+        } else if (val === 'back') {
+            calcExpression = calcExpression.toString().slice(0, -1);
+            display.value = calcExpression || '0';
+        } else if (val === '=') {
+            try {
+                if (calcExpression) {
+                    const cleanExpr = calcExpression.replace(/[^0-9+\-*/.]/g, '');
+                    const result = Function('"use strict";return (' + cleanExpr + ')')();
+                    if (result === Infinity || isNaN(result)) {
+                        display.value = 'Error';
+                        calcExpression = '';
+                    } else {
+                        display.value = parseFloat(result.toFixed(8)).toString();
+                        calcExpression = display.value;
+                    }
+                }
+            } catch (err) {
+                display.value = 'Error';
+                calcExpression = '';
+            }
+        } else {
+            if (display.value === 'Error') {
+                calcExpression = '';
+                display.value = '0';
+            }
+            if (calcExpression === '' && ['+', '*', '/'].includes(val)) return;
+            calcExpression += val;
+            display.value = calcExpression;
+        }
+    }
+}
+
+// Función universal para arrastrar elementos usando Pointer Events
+function makeElementDraggable(elm, handleElm) {
+    let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
+    const dragHandle = handleElm || elm;
+
+    dragHandle.addEventListener('pointerdown', dragPointerDown);
+
+    function dragPointerDown(e) {
+        if (e.target.closest('button') || e.target.closest('input')) return;
+        e.preventDefault();
+
+        pos3 = e.clientX;
+        pos4 = e.clientY;
+
+        document.addEventListener('pointerup', closeDragElement);
+        document.addEventListener('pointermove', elementDrag);
+
+        dragHandle.setPointerCapture(e.pointerId);
+    }
+
+    function elementDrag(e) {
+        e.preventDefault();
+        pos1 = pos3 - e.clientX;
+        pos2 = pos4 - e.clientY;
+        pos3 = e.clientX;
+        pos4 = e.clientY;
+
+        elm.style.top  = (elm.offsetTop  - pos2) + 'px';
+        elm.style.left = (elm.offsetLeft - pos1) + 'px';
+        elm.style.bottom = 'auto';
+        elm.style.right  = 'auto';
+    }
+
+    function closeDragElement(e) {
+        document.removeEventListener('pointerup', closeDragElement);
+        document.removeEventListener('pointermove', elementDrag);
+        try { dragHandle.releasePointerCapture(e.pointerId); } catch (err) {}
+    }
+}
+
+// ==========================================================================
+// NOTAS RÁPIDAS FLOTANTES
+// ==========================================================================
+let undoDeletedNote = null;
+let undoTimer = null;
+
+function initQuickNotes() {
+    const notesFab       = document.getElementById('notes-floating-btn');
+    const quickWidget    = document.getElementById('quick-note-widget');
+    const quickHeader    = document.getElementById('quick-note-header');
+    const quickCloseBtn  = document.getElementById('quick-note-close-btn');
+    const quickAddBtn    = document.getElementById('quick-note-add-btn');
+    const quickTitleInput = document.getElementById('quick-note-title');
+    const quickContentArea = document.getElementById('quick-note-content');
+    const undoBtn        = document.getElementById('undo-delete-note-btn');
+    const fabsGroup      = document.getElementById('fabs-group');
+
+    if (!notesFab || !quickWidget) return;
+
+    // Papelito también es arrastrable por su encabezado
+    makeElementDraggable(quickWidget, quickHeader);
+
+    // ── Toggle papelito de nota rápida ──────────────────────────────────────
+    let notesStartX, notesStartY;
+
+    notesFab.addEventListener('pointerdown', (e) => {
+        notesStartX = e.clientX;
+        notesStartY = e.clientY;
+        e.stopPropagation(); // No propagar al grupo para no iniciar arrastre
+    });
+
+    notesFab.addEventListener('pointerup', (e) => {
+        e.stopPropagation();
+        const dx = Math.abs(e.clientX - notesStartX);
+        const dy = Math.abs(e.clientY - notesStartY);
+        if (dx < 6 && dy < 6) toggleQuickNote();
+    });
+
+    function toggleQuickNote() {
+        if (quickWidget.style.display === 'none' || !quickWidget.style.display) {
+            quickWidget.style.display = 'flex';
+            if (!quickWidget._positioned) {
+                const groupRect = (fabsGroup || notesFab).getBoundingClientRect();
+                quickWidget.style.top    = Math.max(10, groupRect.top - 290) + 'px';
+                quickWidget.style.left   = Math.max(10, groupRect.left - 310) + 'px';
+                quickWidget.style.bottom = 'auto';
+                quickWidget.style.right  = 'auto';
+                quickWidget._positioned  = true;
+            }
+        } else {
+            quickWidget.style.display = 'none';
+        }
+    }
+
+    if (quickCloseBtn) {
+        quickCloseBtn.addEventListener('click', () => {
+            quickWidget.style.display = 'none';
+        });
+    }
+
+    // ── Guardar nota rápida ─────────────────────────────────────────────────
+    if (quickAddBtn) {
+        quickAddBtn.addEventListener('click', () => {
+            const content = quickContentArea ? quickContentArea.value.trim() : '';
+            if (!content) {
+                quickAddBtn.style.animation = 'none';
+                quickAddBtn.offsetHeight;
+                quickAddBtn.style.animation = 'undoSlideIn 0.3s ease-out';
+                return;
+            }
+
+            const title = (quickTitleInput && quickTitleInput.value.trim())
+                ? quickTitleInput.value.trim()
+                : 'Nota Rápida';
+
+            const newNote = {
+                id: 'note-' + Date.now(),
+                title,
+                content,
+                date: new Date().toISOString()
+            };
+
+            state.notes.unshift(newNote);
+            state.activeNoteId = newNote.id;
+            saveState();
+            renderNotesList();
+
+            if (quickTitleInput) quickTitleInput.value = '';
+            if (quickContentArea) quickContentArea.value = '';
+
+            quickWidget.style.display = 'none';
+            showToast(`Nota "${title}" guardada.`, 'success');
+        });
+    }
+
+    // ── Botón Deshacer eliminación ──────────────────────────────────────────
+    if (undoBtn) {
+        undoBtn.addEventListener('click', () => {
+            if (undoDeletedNote) {
+                state.notes.unshift(undoDeletedNote);
+                state.activeNoteId = undoDeletedNote.id;
+                undoDeletedNote = null;
+                saveState();
+                renderNotesTab();
+                hideUndoBtn();
+                showToast('Nota restaurada.', 'success');
+            }
+        });
+    }
+}
+
+function showUndoBtnForNote(deletedNote) {
+    undoDeletedNote = deletedNote;
+    const undoBtn = document.getElementById('undo-delete-note-btn');
+    if (undoBtn) undoBtn.classList.add('visible');
+
+    if (undoTimer) clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => {
+        undoDeletedNote = null;
+        hideUndoBtn();
+    }, 5000);
+}
+
+function hideUndoBtn() {
+    const undoBtn = document.getElementById('undo-delete-note-btn');
+    if (undoBtn) undoBtn.classList.remove('visible');
+}

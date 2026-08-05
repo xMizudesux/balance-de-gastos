@@ -1,0 +1,17 @@
+{
+  "name": "balance-de-gastos",
+  "version": "1.0.0",
+  "description": "Sistema de balance de gastos e ingresos con interfaz premium offline",
+  "main": "index.html",
+  "scripts": {
+    "dev": "npx http-server -p 3000 -o"
+  },
+  "keywords": [
+    "finance",
+    "expense-tracker",
+    "budget",
+    "localstorage"
+  ],
+  "author": "Antigravity",
+  "license": "MIT"
+}
